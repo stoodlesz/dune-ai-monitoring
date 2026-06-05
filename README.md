@@ -211,4 +211,7 @@ Possible research expansions include:
 
 ## Author
 
+Stella Williams  
+[removed]
+
 Environmental AI research project focused on ecological monitoring and secure machine learning.
