@@ -9,6 +9,7 @@ from pathlib import Path
 
 from dune_ai_monitoring.datasets.manifest import DatasetRecord, add_record_to_manifest, compute_sha256
 from dune_ai_monitoring.datasets.planetary import (
+    crop_geotiff_to_bbox,
     download_asset,
     item_cloud_cover,
     item_datetime,
@@ -38,6 +39,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--label-confidence", type=float, help="Label confidence from 0.0 to 1.0.")
     parser.add_argument("--notes", help="Short free-text context.")
     parser.add_argument("--report", help="Optional Markdown report path describing the downloaded image.")
+    parser.add_argument(
+        "--full-tile",
+        action="store_true",
+        help="Keep the whole Sentinel-2 tile. By default GeoTIFF outputs are cropped to --bbox.",
+    )
     return parser
 
 
@@ -55,6 +61,10 @@ def main(argv: list[str] | None = None) -> int:
     item = select_least_cloudy(items)
     href = signed_asset_href(item, args.asset)
     output = download_asset(href, args.output)
+    # Cropping happens before the hash is computed, so the manifest records the file that is actually kept.
+    if not args.full_tile and Path(output).suffix.lower() in (".tif", ".tiff"):
+        crop_geotiff_to_bbox(output, bbox)
+        print(f"Cropped {output} to the bounding box")
 
     cloud_cover = item_cloud_cover(item)
     item_id = item.get("id", "unknown-item")

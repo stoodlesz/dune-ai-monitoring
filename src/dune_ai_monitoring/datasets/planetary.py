@@ -68,6 +68,40 @@ def download_asset(href: str, destination: str | Path) -> Path:
     return path
 
 
+def crop_geotiff_to_bbox(path: str | Path, bbox: tuple[float, float, float, float]) -> Path:
+    """Crop a GeoTIFF in place to a lon/lat bounding box.
+
+    Sentinel-2 assets cover a whole 110 km tile, so a full band is hundreds of megabytes even when
+    the area of interest is a few kilometres wide. The bounding box is converted into the file's
+    own coordinate system, the pixels inside it are kept, and the file is replaced with the result.
+    """
+
+    import rasterio  # imported here so the rest of the package works without the GeoTIFF library
+    from rasterio.warp import transform_bounds
+    from rasterio.windows import from_bounds
+
+    path = Path(path)
+    temp_path = path.with_suffix(".cropping.tif")
+    with rasterio.open(path) as src:
+        west, south, east, north = transform_bounds("EPSG:4326", src.crs, *bbox)
+        window = from_bounds(west, south, east, north, transform=src.transform)
+        window = window.round_offsets().round_lengths()
+        if window.width <= 0 or window.height <= 0:
+            raise ValueError(f"bounding box {bbox} does not overlap the GeoTIFF {path.name}")
+        data = src.read(window=window)
+        profile = src.profile.copy()
+        profile.update(
+            height=data.shape[1],
+            width=data.shape[2],
+            transform=src.window_transform(window),
+            compress="deflate",
+        )
+        with rasterio.open(temp_path, "w", **profile) as dst:
+            dst.write(data)
+    temp_path.replace(path)
+    return path
+
+
 def item_datetime(item: dict[str, Any]) -> str | None:
     """Return the date portion of a STAC item's datetime."""
 

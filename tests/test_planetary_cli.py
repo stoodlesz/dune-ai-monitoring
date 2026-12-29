@@ -43,6 +43,7 @@ class PlanetaryComputerCliTests(unittest.TestCase):
                         "2025-06-01/2025-06-30",
                         "--output",
                         str(output),
+                        "--full-tile",
                         "--manifest",
                         str(manifest),
                         "--report",
